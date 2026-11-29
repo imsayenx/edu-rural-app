@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:battery_plus/battery_plus.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -40,12 +41,16 @@ class BatteryAwareMediaDownloader implements MediaDownloaderPort {
   bool _isProcessing = false;
   bool _paused = false;
   http.Client? _activeClient;
+  Timer? _retryTimer;
+
+  void _log(String m) => debugPrint('[EduRural/descarga] $m');
 
   @override
   Future<void> enqueueDeferredDownload(String lessonId, String remoteUrl, int declaredSizeBytes) async {
     // Restricción previa: formato y peso declarado, sin gastar datos
     if (!_policy.isFormatAllowed(_extensionOf(remoteUrl)) ||
         declaredSizeBytes > _policy.maxMediaBytes) {
+      _log('$lessonId bloqueada antes de descargar (formato o peso declarado: $declaredSizeBytes bytes)');
       await _lessonRepo.updateMediaStatus(lessonId, null, DownloadStatus.blockedByPolicy);
       return;
     }
@@ -75,7 +80,12 @@ class BatteryAwareMediaDownloader implements MediaDownloaderPort {
 
     // 1. Restricciones de red y batería antes de usar la radio celular
     final net = await _networkPort.getCurrentStatus();
-    if (!await _hasOptimalConditions(net)) return; // Se queda en QUEUED
+    if (!await _hasOptimalConditions(net)) {
+      // Se queda en QUEUED y se reintenta solo en 30 s
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(seconds: 30), () => unawaited(_processNextInQueue()));
+      return;
+    }
 
     _isProcessing = true;
     final current = _queue.removeAt(0);
@@ -86,6 +96,7 @@ class BatteryAwareMediaDownloader implements MediaDownloaderPort {
 
       // 2. Peso real del paquete (HEAD) antes de descargarlo
       final realSize = await _remoteSize(current.remoteUrl) ?? current.declaredSizeBytes;
+      _log('${current.lessonId}: peso real $realSize bytes, límite ${_policy.maxMediaBytes} bytes');
       if (realSize > _policy.maxMediaBytes) {
         await _lessonRepo.updateMediaStatus(current.lessonId, null, DownloadStatus.blockedByPolicy);
         return;
@@ -111,10 +122,13 @@ class BatteryAwareMediaDownloader implements MediaDownloaderPort {
       partFile = null;
 
       await _lessonRepo.updateMediaStatus(current.lessonId, target.path, DownloadStatus.ready);
+      _log('${current.lessonId}: descarga completa en ${target.path}');
     } on _PolicyViolation {
+      _log('${current.lessonId}: el servidor envió más bytes que el límite');
       // El servidor mandó más bytes de los declarados
       await _lessonRepo.updateMediaStatus(current.lessonId, null, DownloadStatus.blockedByPolicy);
-    } catch (_) {
+    } catch (e) {
+      _log('${current.lessonId}: error de descarga -> $e');
       // Caída de red 2G/3G o pausa manual
       await _lessonRepo.updateMediaStatus(
         current.lessonId,
@@ -130,14 +144,23 @@ class BatteryAwareMediaDownloader implements MediaDownloaderPort {
   }
 
   Future<bool> _hasOptimalConditions(NetworkStatus net) async {
-    if (!net.isConnected) return false;
-    if (net.isSlowOrMetered && !_policy.allowOnMobileData) return false;
+    if (!net.isConnected) {
+      _log('en espera: sin conexión');
+      return false;
+    }
+    if (net.isSlowOrMetered && !_policy.allowOnMobileData) {
+      _log('en espera: datos móviles no permitidos en el XML');
+      return false;
+    }
 
     try {
       final level = await _battery.batteryLevel;
       final state = await _battery.batteryState;
       final charging = state == BatteryState.charging || state == BatteryState.full;
-      if (!charging && level < _policy.minBatteryPercent) return false;
+      if (!charging && level < _policy.minBatteryPercent) {
+        _log('en espera: batería $level % (mínimo ${_policy.minBatteryPercent} %) y sin cargar');
+        return false;
+      }
     } catch (_) {
       // Emuladores o equipos sin batería: no bloquear
     }
@@ -147,6 +170,8 @@ class BatteryAwareMediaDownloader implements MediaDownloaderPort {
   Future<int?> _remoteSize(String url) async {
     try {
       final res = await http.head(Uri.parse(url)).timeout(_policy.requestTimeout);
+      // Una página de error (403, 404...) no dice el peso real del video
+      if (res.statusCode < 200 || res.statusCode >= 300) return null;
       return int.tryParse(res.headers['content-length'] ?? '');
     } catch (_) {
       return null;

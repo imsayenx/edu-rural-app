@@ -8,7 +8,15 @@ class EncryptedDatabase {
   EncryptedDatabase._();
 
   static const _fileName = 'edurural_secure.db';
-  static const _schemaVersion = 1;
+  static const _schemaVersion = 4;
+
+  // Videos educativos propios (carpeta media/ del repositorio, servidos por GitHub)
+  static const _mediaBase =
+      'https://raw.githubusercontent.com/imsayenx/edu-rural-app/main/media';
+  static const _videoMat = '$_mediaBase/fracciones.mp4';
+  static const _videoCie = '$_mediaBase/ciclo_agua.mp4';
+  static const _sizeMat = 64319;
+  static const _sizeCie = 228846;
   static final _hexKey = RegExp(r'^[0-9a-fA-F]{64}$');
 
   static Database? _instance;
@@ -34,6 +42,17 @@ class EncryptedDatabase {
       onCreate: (db, _) async {
         await _createSchema(db);
         await _seedInitialLessons(db);
+      },
+      onUpgrade: (db, oldVersion, _) async {
+        // v2-v4: cambia a los videos educativos de cada lección
+        if (oldVersion < 4) {
+          await db.update('lessons',
+              {'remote_media_url': _videoMat, 'media_size_bytes': _sizeMat, 'download_status': 'NOT_DOWNLOADED', 'local_media_uri': null},
+              where: 'id = ?', whereArgs: ['lec-mat-01']);
+          await db.update('lessons',
+              {'remote_media_url': _videoCie, 'media_size_bytes': _sizeCie, 'download_status': 'NOT_DOWNLOADED', 'local_media_uri': null},
+              where: 'id = ?', whereArgs: ['lec-cie-01']);
+        }
       },
     );
   }
@@ -80,10 +99,9 @@ class EncryptedDatabase {
       'summary_text':
           'Una fracción representa las partes iguales en que dividimos una unidad, '
               'como repartir una manzana o medir terrenos de cultivo.',
-      'remote_media_url':
-          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      'remote_media_url': _videoMat,
       'local_media_uri': null,
-      'media_size_bytes': 1250000,
+      'media_size_bytes': _sizeMat,
       'download_status': 'NOT_DOWNLOADED',
       'updated_at': now,
     });
@@ -94,10 +112,9 @@ class EncryptedDatabase {
       'summary_text':
           'El agua circula continuamente entre los ríos, las nubes y la tierra '
               'mediante evaporación, condensación y precipitación.',
-      'remote_media_url':
-          'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+      'remote_media_url': _videoCie,
       'local_media_uri': null,
-      'media_size_bytes': 1480000,
+      'media_size_bytes': _sizeCie,
       'download_status': 'NOT_DOWNLOADED',
       'updated_at': now,
     });

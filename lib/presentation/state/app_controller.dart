@@ -16,6 +16,7 @@ class AppController extends ChangeNotifier {
   NetworkStatus networkStatus = NetworkStatus.offline;
   String? lastSyncMessage;
   StreamSubscription<NetworkStatus>? _netSub;
+  Timer? _pollTimer;
 
   Future<void> bootstrap() async {
     try {
@@ -48,13 +49,31 @@ class AppController extends ChangeNotifier {
     final c = _container;
     if (c == null) return;
     // Caso de uso offline-first; encola descarga diferida si aplica
-    selectedLesson = await c.getLessonOfflineUseCase.execute(lessonId);
+    await c.getLessonOfflineUseCase.execute(lessonId);
+    // Se relee para ver el estado nuevo (QUEUED/DOWNLOADING) tras encolar
+    selectedLesson = await c.lessonRepository.getLessonById(lessonId);
     lastSyncMessage = null;
     lessons = await c.lessonRepository.getLocalLessons();
     notifyListeners();
+    _watchDownload();
+  }
+
+  /// Mientras el video de la lección abierta se descarga, refresca la
+  /// pantalla cada 3 s para que el reproductor aparezca solo al terminar.
+  void _watchDownload() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+      final status = selectedLesson?.downloadStatus;
+      if (status != DownloadStatus.queued && status != DownloadStatus.downloading) {
+        _pollTimer?.cancel();
+        return;
+      }
+      await refreshLessons();
+    });
   }
 
   void closeLesson() {
+    _pollTimer?.cancel();
     selectedLesson = null;
     unawaited(refreshLessons());
   }
@@ -78,6 +97,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _netSub?.cancel();
     super.dispose();
   }
