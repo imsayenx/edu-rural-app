@@ -1,0 +1,42 @@
+name: edu_rural_app
+description: >-
+  EduRural Nicaragua — app educativa offline-first para zonas rurales con
+  conectividad 2G/3G intermitente. Motor: Flutter (renderizado propio con
+  Impeller/Skia, independiente de la versión de Android del dispositivo).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"   # Flutter 3.24 o superior
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Persistencia local cifrada en reposo (SQLCipher)
+  sqflite_sqlcipher: ^3.1.0
+  # Llave maestra en Android Keystore / iOS Keychain
+  flutter_secure_storage: ^9.2.2
+  # Hardware: red y batería
+  connectivity_plus: ^6.0.5
+  battery_plus: ^6.0.3
+  # Archivos, red, multimedia
+  path_provider: ^2.1.4
+  path: ^1.9.0
+  http: ^1.2.2
+  video_player: ^2.9.1
+  # Sincronización periódica en segundo plano (WorkManager en Android)
+  workmanager: ^0.8.0
+  # Lectura del archivo de restricción XML
+  xml: ^6.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # Archivo de restricción leído al arrancar la app (Fase 2, punto 3)
+    - assets/config/restricciones_cache.xml

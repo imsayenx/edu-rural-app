@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ARCHIVO DE RESTRICCIÓN DE RESPALDO (Android 12+)
+  La base de datos cifrada y los videos en caché NO se suben a la nube ni se
+  copian a otro teléfono: la llave de cifrado vive solo en este dispositivo,
+  así que un respaldo sería inútil y gastaría datos móviles.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="lessons_media/" />
+        <exclude domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="lessons_media/" />
+        <exclude domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

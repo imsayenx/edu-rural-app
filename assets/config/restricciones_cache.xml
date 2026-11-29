@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ARCHIVO DE RESTRICCIÓN — EduRural Nicaragua (Fase 2, punto 3)
+
+  Dicta los límites de cacheado estricto (offline-first) y el peso máximo de
+  los paquetes multimedia ANTES de que se descarguen o sincronicen.
+  La app lo lee al arrancar (lib/core/config/restriction_policy.dart);
+  cambiar un valor aquí cambia el comportamiento sin tocar el código Dart.
+
+  Unidades: KB = kilobytes, MB = megabytes, minutos, segundos, porcentaje.
+-->
+<restricciones version="1">
+
+  <!--
+    Caché local: SIEMPRE se lee primero de SQLite cifrado; la red solo
+    actualiza. cuotaTotalMB limita lo que ocupan los videos en el teléfono.
+    Al superarla se borran primero los archivos más antiguos (desalojo LRU).
+  -->
+  <cache estrategia="offline-first" cuotaTotalMB="150" desalojo="lru">
+    <catalogo tiempoVidaHoras="24" />
+  </cache>
+
+  <!--
+    Paquetes multimedia: se rechaza cualquier archivo que supere el peso
+    máximo o que no tenga un formato permitido, antes de descargarlo.
+    En red lenta o de datos móviles se aplica un límite aún menor.
+  -->
+  <multimedia pesoMaximoPorArchivoKB="3072" formatosPermitidos="mp4,m4a,mp3,webm">
+    <descarga bateriaMinimaPorcentaje="20"
+              permitirEnRedMovil="true"
+              pesoMaximoRedMovilKB="3072" />
+  </multimedia>
+
+  <!--
+    Sincronización del progreso del estudiante: lotes pequeños para que
+    quepan en una conexión 2G/3G inestable.
+  -->
+  <sincronizacion tamanoLote="10"
+                  reintentosMaximos="5"
+                  timeoutSegundos="10"
+                  intervaloMinutos="15" />
+
+</restricciones>

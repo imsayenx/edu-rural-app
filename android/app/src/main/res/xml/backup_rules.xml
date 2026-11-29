@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Equivalente de data_extraction_rules.xml para Android 11 o menor. -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="lessons_media/" />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

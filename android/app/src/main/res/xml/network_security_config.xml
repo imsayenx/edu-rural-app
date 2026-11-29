@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ARCHIVO DE RESTRICCIÓN DE RED (Android)
+  - Prohíbe tráfico HTTP sin cifrar en toda la app.
+  - Solo confía en certificados del sistema (no en los instalados por el usuario)
+    para que el progreso de los estudiantes no pueda ser interceptado.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- API de sincronización de EduRural -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">api.edurural-nicaragua.example.org</domain>
+    </domain-config>
+
+    <!-- Solo en builds de depuración: permite proxies de prueba (Charles, mitmproxy) -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
